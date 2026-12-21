@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Critiq · AI evaluator for creative work</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#09090b;--side:#0c0c0f;--panel:#111114;--panel2:#16161a;--line:#222228;--line2:#2e2e35;--ink:#fafafa;--mute:#a1a1aa;--dim:#71717a;--acc:#ff5a1f;--ok:#22c55e;--warn:#f5a524;--bad:#f43f5e;--info:#60a5fa}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 Geist,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+h1{font-size:22px}h2{font-size:15px}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}
+button,select,input,textarea{font:500 13.5px Geist,system-ui,sans-serif;color:var(--ink)}
+button{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;min-height:36px;padding:0 14px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{border-color:#44444c;background:#1c1c21}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.primary{background:var(--ink);color:#09090b;border-color:var(--ink)}.primary:hover{background:#e4e4e7}
+.accent{background:var(--acc);border-color:var(--acc);color:#fff}.accent:hover{background:#ff6d38;border-color:#ff6d38}
+.okb{background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.4);color:#4ade80}
+.badb{background:rgba(244,63,94,.1);border-color:rgba(244,63,94,.35);color:#fb7185}
+select,input,textarea{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;min-height:36px;padding:0 10px;width:100%}
+textarea{padding:8px 10px;min-height:70px;resize:vertical}
+label{display:block;font-size:12px;color:var(--mute);margin:0 0 5px}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+aside{background:var(--side);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:9px;padding:4px 8px 18px;font-weight:600;font-size:16px}
+.brand b{width:26px;height:26px;border-radius:7px;background:var(--acc);display:grid;place-items:center;font-size:14px;color:#fff}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--mute);cursor:pointer;border:0;background:none;width:100%;text-align:left;min-height:36px}
+.nav:hover{background:var(--panel2);color:var(--ink)}
+.nav.on{background:var(--panel2);color:var(--ink);box-shadow:inset 2px 0 0 var(--acc)}
+.nav .ct{margin-left:auto;font:500 11px "Geist Mono",monospace;background:var(--line);padding:1px 7px;border-radius:999px}
+.side-foot{margin-top:auto;font-size:12px;color:var(--dim);padding:8px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--dim)}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.bad{background:var(--bad)}
+main{padding:26px 30px 60px;max-width:1240px;width:100%}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.sub{color:var(--mute);font-size:13px}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.grid{display:grid;gap:14px}
+.k4{grid-template-columns:repeat(4,1fr)}
+.two{grid-template-columns:1.3fr 1fr}
+.kpi .v{font:600 30px/1.1 Geist,sans-serif;letter-spacing:-.03em;margin:6px 0 2px}
+.kpi .l{font-size:12.5px;color:var(--mute)}
+.kpi .h{font-size:12px;color:var(--dim)}
+.badge{display:inline-flex;align-items:center;gap:6px;font:500 11.5px Geist,sans-serif;padding:2px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--mute);white-space:nowrap}
+.b-ok{color:var(--ok);border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.08)}
+.b-warn{color:var(--warn);border-color:rgba(245,165,36,.3);background:rgba(245,165,36,.08)}
+.b-bad{color:var(--bad);border-color:rgba(244,63,94,.3);background:rgba(244,63,94,.08)}
+.b-info{color:var(--info);border-color:rgba(96,165,250,.3);background:rgba(96,165,250,.08)}
+.b-acc{color:#ff8a5c;border-color:rgba(255,90,31,.35);background:rgba(255,90,31,.08)}
+table{width:100%;border-collapse:collapse}
+th{font:500 11.5px Geist,sans-serif;color:var(--dim);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);text-transform:none}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.row{cursor:pointer}tr.row:hover td{background:var(--panel2)}
+.th{width:44px;height:44px;border-radius:7px;object-fit:cover;background:var(--panel2);display:block}
+.empty{padding:40px 10px;text-align:center;color:var(--mute)}
+.drop{border:1.5px dashed var(--line2);border-radius:12px;min-height:260px;display:grid;place-items:center;text-align:center;cursor:pointer;position:relative;overflow:hidden;background:var(--panel2);transition:border-color .15s}
+.drop:hover,.drop.over{border-color:var(--acc)}
+.drop img{max-width:100%;max-height:380px;display:block;border-radius:8px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .full{grid-column:1/-1}
+.samples{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.samples img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line2);cursor:pointer}
+.samples img:hover{border-color:var(--acc)}
+.prog{margin-top:14px;display:none}
+.prog.on{display:block}
+.steps{display:grid;gap:8px;margin-top:10px}
+.step{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dim)}
+.step i{width:16px;height:16px;border-radius:50%;border:2px solid var(--line2);flex:none}
+.step.run{color:var(--ink)}.step.run i{border-color:var(--acc);border-top-color:transparent;animation:spin .8s linear infinite}
+.step.done{color:var(--mute)}.step.done i{background:var(--ok);border-color:var(--ok)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.report{display:grid;grid-template-columns:300px 1fr;gap:18px}
+.report img{width:100%;border-radius:10px;border:1px solid var(--line)}
+.grade{display:flex;align-items:baseline;gap:10px;margin:6px 0}
+.grade b{font:600 34px Geist,sans-serif;letter-spacing:-.03em}
+.crit{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:var(--panel2)}
+.crit .hd{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.crit .ev{color:var(--mute);font-size:13px;margin:6px 0 8px}
+.crit .meta{font:400 11.5px "Geist Mono",monospace;color:var(--dim)}
+.sc{display:flex;gap:4px}
+.sc button{min-height:30px;width:32px;padding:0;font:600 13px "Geist Mono",monospace}
+.sc button.ai{border-color:#555}
+.sc button.sel{background:var(--ink);color:#09090b;border-color:var(--ink)}
+.sc button.sel.chg{background:var(--acc);border-color:var(--acc);color:#fff}
+ul.tips{margin:6px 0 0;padding-left:18px;color:var(--mute)}
+.changes{border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.06);border-radius:10px;padding:14px;margin-top:14px;display:none}
+.changes.on{display:block}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:150px 1fr 60px;gap:10px;align-items:center;font-size:13px}
+.bar .t{height:8px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar .t span{display:block;height:100%;background:var(--acc);border-radius:5px;transition:width .6s}
+.feed{display:grid;gap:2px}
+.fi{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);font-size:13px}
+.fi .when{margin-left:auto;color:var(--dim);font:400 11.5px "Geist Mono",monospace}
+.banner{border:1px solid rgba(245,165,36,.35);background:rgba(245,165,36,.07);color:#fcd34d;border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;display:none}
+.banner.on{display:block}
+.err{color:#fb7185;font-size:13px;margin-top:10px}
+svg text{font-family:"Geist Mono",monospace}
+.view{display:none}.view.on{display:block}
+.pulse{animation:pulse .6s}
+@keyframes pulse{0%{color:var(--acc)}100%{color:inherit}}
+@media (max-width:900px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap}.side-foot{display:none}.k4{grid-template-columns:1fr 1fr}.two,.report,.form{grid-template-columns:1fr}main{padding:18px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><b>C</b>Critiq</div>
+    <button class="nav on" data-v="overview">Overview</button>
+    <button class="nav" data-v="new">Grade new work</button>
+    <button class="nav" data-v="queue">Review queue <span class="ct" id="ctQueue">0</span></button>
+    <button class="nav" data-v="all">All submissions</button>
+    <button class="nav" data-v="how">How it works</button>
+    <div class="side-foot" id="health"><span class="dot"></span>Checking…</div>
+  </aside>
+
+  <main>
+    <div class="banner" id="banner"></div>
+
+    <!-- OVERVIEW -->
+    <section class="view on" id="v-overview">
+      <div class="top">
+        <div><h1>Overview</h1><div class="sub">Live numbers from the database · refreshes every 10 s</div></div>
+        <span class="badge b-ok"><i></i>Live</span>
+      </div>
+      <div class="grid k4">
+        <div class="p kpi"><div class="l">Submissions graded</div><div class="v" id="kTotal">–</div><div class="h" id="kTotalH">&nbsp;</div></div>
+        <div class="p kpi"><div class="l">Awaiting faculty</div><div class="v" id="kWait">–</div><div class="h">AI drafts not yet approved</div></div>
+        <div class="p kpi"><div class="l">AI–faculty exact agreement</div><div class="v" id="kAgree">–</div><div class="h" id="kAgreeH">needs approved work</div></div>
+        <div class="p kpi"><div class="l">Avg. AI grading time</div><div class="v" id="kLat">–</div><div class="h">3 parallel Gemini runs</div></div>
+      </div>
+      <div class="grid two" style="margin-top:14px">
+        <div class="p">
+          <div class="ph"><h2>Agreement over time</h2><span class="sub">running exact match, per approval</span></div>
+          <svg id="trend" viewBox="0 0 600 200" width="100%" height="200" role="img" aria-label="Agreement trend"></svg>
+        </div>
+        <div class="p">
+          <div class="ph"><h2>By subject</h2><span class="sub">count · avg AI %</span></div>
+          <div class="bars" id="bySubject"></div>
+        </div>
+      </div>
+      <div class="grid two" style="margin-top:14px">
+        <div class="p">
+          <div class="ph"><h2>Activity</h2><span class="sub">latest events</span></div>
+          <div class="feed" id="feed"></div>
+        </div>
+        <div class="p">
+          <div class="ph"><h2>Quality</h2></div>
+          <div class="bars" id="quality"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NEW -->
+    <section class="view" id="v-new">
+      <div class="top"><div><h1>Grade new work</h1><div class="sub">Upload a student's image. Gemini scores it against the rubric three times; you approve.</div></div></div>
+      <div class="grid two">
+        <div class="p">
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload image">
+            <div id="dropTxt"><div style="font-size:15px;font-weight:600">Drop an image here</div><div class="sub">or click to choose · JPG, PNG, WebP</div></div>
+          </div>
+          <input type="file" id="file" accept="image/*" hidden>
+          <div class="sub" style="margin-top:12px">No image handy? Try a sample:</div>
+          <div class="samples" id="samples"></div>
+        </div>
+        <div class="p">
+          <div class="form">
+            <div><label for="fStudent">Student name</label><input id="fStudent" placeholder="e.g. Asha Kulkarni"></div>
+            <div><label for="fBatch">Batch</label><input id="fBatch" placeholder="e.g. ANI-24A"></div>
+            <div class="full"><label for="fSubject">Subject (rubric)</label><select id="fSubject"></select></div>
+            <div class="full"><label for="fTitle">Assignment title</label><input id="fTitle" placeholder="e.g. Creature sheet"></div>
+            <div class="full"><label for="fBrief">Assignment brief</label><textarea id="fBrief"></textarea></div>
+            <div class="full" id="rubricPreview"></div>
+            <div class="full"><button class="accent" id="go" style="width:100%">Grade with AI</button></div>
+          </div>
+          <div class="prog" id="prog">
+            <div class="steps">
+              <div class="step" data-s="0"><i></i>Resizing image in your browser</div>
+              <div class="step" data-s="1"><i></i>Sending to Gemini with the rubric · 3 runs in parallel</div>
+              <div class="step" data-s="2"><i></i>Taking the median score per criterion, flagging shaky ones</div>
+              <div class="step" data-s="3"><i></i>Saving draft to the database</div>
+            </div>
+          </div>
+          <div class="err" id="newErr"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUEUE / ALL -->
+    <section class="view" id="v-queue">
+      <div class="top"><div><h1>Review queue</h1><div class="sub">AI drafts waiting for a faculty decision. Nothing reaches the student until you approve.</div></div></div>
+      <div class="p" style="padding:6px 8px"><table><thead><tr><th></th><th>Student</th><th>Subject</th><th>AI grade</th><th>Flagged</th><th>Submitted</th></tr></thead><tbody id="tQueue"></tbody></table></div>
+    </section>
+    <section class="view" id="v-all">
+      <div class="top"><div><h1>All submissions</h1><div class="sub">Every graded piece and what happened to it.</div></div>
+        <select id="fStatus" style="width:180px"><option value="">All statuses</option><option value="draft">Awaiting faculty</option><option value="released">Released</option><option value="returned">Returned</option></select></div>
+      <div class="p" style="padding:6px 8px"><table><thead><tr><th></th><th>Student</th><th>Subject</th><th>AI grade</th><th>Final grade</th><th>Status</th><th>Overrides</th></tr></thead><tbody id="tAll"></tbody></table></div>
+    </section>
+
+    <!-- REVIEW -->
+    <section class="view" id="v-review">
+      <div class="top"><div><button id="back">← Back</button></div></div>
+      <div id="reviewBody"></div>
+    </section>
+
+    <!-- HOW -->
+    <section class="view" id="v-how">
+      <div class="top"><div><h1>How it works</h1><div class="sub">What happens between upload and the student's grade.</div></div></div>
+      <div class="p">
+        <svg viewBox="0 0 1000 250" width="100%" role="img" aria-label="Architecture diagram">
+          <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#71717a"/></marker></defs>
+          <g font-size="13" fill="#fafafa">
+            <rect x="10" y="90" width="150" height="70" rx="10" fill="#16161a" stroke="#2e2e35"/><text x="85" y="120" text-anchor="middle">Faculty page</text><text x="85" y="140" text-anchor="middle" fill="#a1a1aa" font-size="11">upload · resize</text>
+            <rect x="215" y="90" width="160" height="70" rx="10" fill="#16161a" stroke="#ff5a1f"/><text x="295" y="120" text-anchor="middle">FastAPI on Vercel</text><text x="295" y="140" text-anchor="middle" fill="#a1a1aa" font-size="11">/api/evaluate</text>
+            <rect x="430" y="10" width="170" height="70" rx="10" fill="#16161a" stroke="#2e2e35"/><text x="515" y="40" text-anchor="middle">Gemini ×3</text><text x="515" y="60" text-anchor="middle" fill="#a1a1aa" font-size="11">image + rubric → JSON</text>
+            <rect x="430" y="170" width="170" height="70" rx="10" fill="#16161a" stroke="#2e2e35"/><text x="515" y="200" text-anchor="middle">Postgres (Neon)</text><text x="515" y="220" text-anchor="middle" fill="#a1a1aa" font-size="11">drafts · decisions</text>
+            <rect x="655" y="10" width="160" height="70" rx="10" fill="#16161a" stroke="#2e2e35"/><text x="735" y="40" text-anchor="middle">Median + gates</text><text x="735" y="60" text-anchor="middle" fill="#a1a1aa" font-size="11">conf &lt; .75 · spread &gt; .5</text>
+            <rect x="655" y="170" width="160" height="70" rx="10" fill="#16161a" stroke="#22c55e"/><text x="735" y="200" text-anchor="middle">Faculty approves</text><text x="735" y="220" text-anchor="middle" fill="#a1a1aa" font-size="11">override · release</text>
+            <rect x="860" y="90" width="130" height="70" rx="10" fill="#16161a" stroke="#2e2e35"/><text x="925" y="120" text-anchor="middle">Dashboard</text><text x="925" y="140" text-anchor="middle" fill="#a1a1aa" font-size="11">agreement %</text>
+          </g>
+          <g stroke="#71717a" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+            <path d="M160 125H212"/><path d="M375 110L428 50"/><path d="M600 45H652"/><path d="M735 80L560 168"/><path d="M375 140L428 200"/><path d="M600 205H652"/><path d="M815 205L880 160"/><path d="M600 220C700 245 860 230 925 162"/>
+          </g>
+        </svg>
+      </div>
+      <div class="grid two" style="margin-top:14px">
+        <div class="p"><h2>Guardrails</h2><ul class="tips">
+          <li>Scores only against the faculty rubric, with visible evidence for each one.</li>
+          <li>Three runs; the median is used and disagreement is measured.</li>
+          <li>Low confidence or high disagreement → flagged for faculty.</li>
+          <li>Never judges originality or intent; text inside the image is ignored as instructions.</li>
+          <li>Nothing is released to a student without a faculty decision.</li></ul></div>
+        <div class="p"><h2>Stack</h2><ul class="tips">
+          <li>Frontend: one HTML page, no framework.</li>
+          <li>API: Python FastAPI as a Vercel serverless function.</li>
+          <li>Model: Gemini (google-genai SDK) with a Pydantic response schema.</li>
+          <li>Database: Postgres on Neon via Vercel Storage.</li>
+          <li>Deploys automatically on every push to GitHub.</li></ul></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let RUB={}, current=null, imgData=null, thumbData=null, view="overview";
+const SAMPLES=[["creatures.jpg","concept"],["toy_character.jpg","model3d"],["mushroom_house.jpg","anim"],["neon_street.jpg","vfx"],["portrait_sketch.jpg","story"]];
+
+async function api(path,opt={}){
+  const r=await fetch(path,{headers:{"content-type":"application/json"},...opt});
+  let j=null; try{j=await r.json()}catch(e){}
+  if(!r.ok) throw new Error((j&&j.detail&&(typeof j.detail==="string"?j.detail:JSON.stringify(j.detail)))||`HTTP ${r.status}`);
+  return j;
+}
+const ago=t=>{if(!t)return"";const s=(Date.now()-new Date(t))/1000;return s<60?"just now":s<3600?`${Math.floor(s/60)}m ago`:s<86400?`${Math.floor(s/3600)}h ago`:`${Math.floor(s/86400)}d ago`};
+const statusBadge=s=>s==="released"?'<span class="badge b-ok"><i></i>Released</span>':s==="returned"?'<span class="badge b-bad"><i></i>Returned</span>':'<span class="badge b-warn"><i></i>Awaiting faculty</span>';
+
+function show(v){view=v;$$(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));$$(".nav").forEach(n=>n.classList.toggle("on",n.dataset.v===v));
+  if(v==="overview")loadStats(); if(v==="queue")loadQueue(); if(v==="all")loadAll(); window.scrollTo(0,0);}
+$$(".nav").forEach(n=>n.onclick=()=>show(n.dataset.v));
+$("#back").onclick=()=>show(current&&current.status==="draft"?"queue":"all");
+
+/* ---------- health ---------- */
+async function health(){
+  try{const h=await api("/api/health");const ok=h.gemini_key&&h.database;
+    $("#health").innerHTML=`<span class="dot ${ok?"ok":"bad"}"></span>${ok?"Connected · "+esc(h.model):"Setup needed"}`;
+    const miss=[];if(!h.gemini_key)miss.push("<b>GEMINI_API_KEY</b> is not set (Vercel → Settings → Environment Variables)");if(!h.database)miss.push("no <b>database</b> is connected (Vercel → Storage → Neon Postgres)");
+    $("#banner").innerHTML=miss.length?"Setup: "+miss.join(" and ")+". Redeploy after adding it.":"";$("#banner").classList.toggle("on",!!miss.length);
+  }catch(e){$("#health").innerHTML=`<span class="dot bad"></span>API offline`;}
+}
+
+/* ---------- overview ---------- */
+let lastTotals={};
+async function loadStats(){
+  let s;try{s=await api("/api/stats")}catch(e){$("#feed").innerHTML=`<div class="empty">${esc(e.message)}</div>`;return}
+  const t=s.totals,a=s.agreement;
+  const set=(id,val)=>{const el=$(id);if(el.textContent!==String(val)){el.textContent=val;el.classList.remove("pulse");void el.offsetWidth;el.classList.add("pulse")}};
+  set("#kTotal",t.total);set("#kWait",t.awaiting);set("#kAgree",a.exact==null?"–":a.exact+"%");
+  set("#kLat",t.total?(t.avg_latency_ms/1000).toFixed(1)+"s":"–");
+  $("#kTotalH").textContent=`${t.released} released · ${t.returned} returned`;
+  $("#kAgreeH").textContent=a.pairs?`within ±1: ${a.within1}% · ${a.pairs} criterion scores`:"approve some work to measure";
+  $("#ctQueue").textContent=t.awaiting;
+  // by subject
+  const max=Math.max(1,...s.by_subject.map(x=>x.n));
+  $("#bySubject").innerHTML=s.by_subject.length?s.by_subject.map(x=>`<div class="bar"><span>${esc(RUB[x.subject]?.name||x.subject)}</span><div class="t"><span style="width:${100*x.n/max}%"></span></div><span class="mono">${x.n} · ${Math.round(x.ai_avg||0)}%</span></div>`).join(""):'<div class="empty">No submissions yet</div>';
+  // quality
+  const q=[["Exact agreement",a.exact],["Within ±1",a.within1],["Override rate",a.override_rate],["Avg. criteria flagged",t.total?+(+t.avg_flagged).toFixed(1):null,5]];
+  $("#quality").innerHTML=q.map(([l,v,m])=>`<div class="bar"><span>${l}</span><div class="t"><span style="width:${v==null?0:Math.min(100,100*v/(m||100))}%;background:${l==="Override rate"?"var(--warn)":"var(--acc)"}"></span></div><span class="mono">${v==null?"–":v+(m?"":"%")}</span></div>`).join("");
+  // feed
+  $("#feed").innerHTML=s.feed.length?s.feed.map(f=>{const ev=f.status==="draft"?"graded by AI":f.status==="released"?"released by faculty":"returned for revision";
+    return `<div class="fi">${statusBadge(f.status)}<span><b>${esc(f.student)}</b> · ${esc(RUB[f.subject]?.name||f.subject)} ${ev} · ${esc(f.final_grade||f.ai_grade)}</span><span class="when">${ago(f.decided_at||f.created_at)}</span></div>`}).join(""):'<div class="empty">Nothing yet. Grade your first piece of work.</div>';
+  drawTrend(s.trend);
+}
+function drawTrend(tr){
+  const W=600,H=200,P=30,svg=$("#trend");
+  let g=`<g stroke="#222228">${[0,25,50,75,100].map(v=>{const y=H-P-(H-2*P)*v/100;return `<line x1="${P}" x2="${W-8}" y1="${y}" y2="${y}"/><text x="2" y="${y+4}" fill="#71717a" font-size="10" stroke="none">${v}</text>`}).join("")}</g>`;
+  if(tr.length<1){svg.innerHTML=g+`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#71717a" font-size="12">Approve submissions to see agreement here</text>`;return}
+  const pts=tr.map((p,i)=>[P+(W-P-12)*(tr.length===1?0.5:i/(tr.length-1)),H-P-(H-2*P)*p.exact/100]);
+  const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join("");
+  g+=`<path d="${d} L${pts.at(-1)[0]} ${H-P} L${pts[0][0]} ${H-P}Z" fill="rgba(255,90,31,.12)"/><path d="${d}" fill="none" stroke="#ff5a1f" stroke-width="2"/>`;
+  g+=pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#ff5a1f"/>`).join("");
+  svg.innerHTML=g;
+}
+
+/* ---------- new submission ---------- */
+function fillSubjects(){
+  $("#fSubject").innerHTML=Object.entries(RUB).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join("");
+  $("#samples").innerHTML=SAMPLES.map(([f,s])=>`<img src="samples/${f}" alt="Sample ${f}" data-s="${s}" title="${esc(RUB[s]?.name||s)}">`).join("");
+  $$("#samples img").forEach(im=>im.onclick=async()=>{const b=await (await fetch(im.src)).blob();$("#fSubject").value=im.dataset.s;subjChanged();loadFile(b)});
+  subjChanged();
+}
+function subjChanged(){const r=RUB[$("#fSubject").value];if(!r)return;$("#fBrief").value=r.brief;
+  $("#rubricPreview").innerHTML=`<label>Rubric (${esc(r.scale==="rubric"?"1–5":r.scale==="percent"?"percentage":r.scale==="pmd"?"Pass / Merit / Distinction":"letter A–E")})</label><div style="display:flex;gap:6px;flex-wrap:wrap">${r.criteria.map(c=>`<span class="badge">${esc(c.name)} · ${c.weight}%</span>`).join("")}</div>`;}
+$("#fSubject").onchange=subjChanged;
+const drop=$("#drop");
+drop.onclick=()=>$("#file").click();drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" ")$("#file").click()};
+$("#file").onchange=e=>e.target.files[0]&&loadFile(e.target.files[0]);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};drop.ondragleave=()=>drop.classList.remove("over");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");const f=e.dataTransfer.files[0];f&&loadFile(f)};
+function resize(img,max,q){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q)}
+function loadFile(f){
+  if(!f.type.startsWith("image/")){$("#newErr").textContent="Please choose an image file.";return}
+  const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{imgData=resize(img,1280,.86);thumbData=resize(img,360,.78);$("#dropTxt").innerHTML=`<img src="${imgData}" alt="Selected work">`;$("#newErr").textContent=""};
+  img.src=url;
+}
+function step(n){$$(".step").forEach(s=>{const i=+s.dataset.s;s.className="step"+(i<n?" done":i===n?" run":"")})}
+$("#go").onclick=async()=>{
+  $("#newErr").textContent="";
+  if(!imgData){$("#newErr").textContent="Add an image first.";return}
+  if(!$("#fStudent").value.trim()){$("#newErr").textContent="Add the student's name.";$("#fStudent").focus();return}
+  $("#go").disabled=true;$("#prog").classList.add("on");step(0);
+  await new Promise(r=>setTimeout(r,300));step(1);
+  const t2=setTimeout(()=>step(2),9000);
+  try{
+    const res=await api("/api/evaluate",{method:"POST",body:JSON.stringify({image:imgData,thumb:thumbData,subject:$("#fSubject").value,student:$("#fStudent").value,batch:$("#fBatch").value,title:$("#fTitle").value,brief:$("#fBrief").value,runs:3})});
+    clearTimeout(t2);step(3);await new Promise(r=>setTimeout(r,350));step(4);
+    openReview(res.id);
+  }catch(e){clearTimeout(t2);$("#newErr").textContent="Could not grade: "+e.message;}
+  finally{$("#go").disabled=false;setTimeout(()=>{$("#prog").classList.remove("on");step(-1)},800)}
+};
+
+/* ---------- tables ---------- */
+const rowHtml=(r,all)=>`<tr class="row" data-id="${r.id}"><td>${r.id}</td><td><b>${esc(r.student)}</b><div class="sub">${esc(r.batch||"")} ${r.title?"· "+esc(r.title):""}</div></td><td>${esc(RUB[r.subject]?.name||r.subject)}</td><td class="mono">${esc(r.ai_grade)}</td>${all?`<td class="mono">${esc(r.final_grade||"–")}</td><td>${statusBadge(r.status)}</td><td class="mono">${r.overrides??"–"}</td>`:`<td>${r.flagged?`<span class="badge b-warn">${r.flagged} criteria</span>`:'<span class="badge b-ok">none</span>'}</td><td class="sub">${ago(r.created_at)}</td>`}</tr>`;
+async function loadQueue(){try{const rows=await api("/api/submissions?status=draft");$("#tQueue").innerHTML=rows.length?rows.map(r=>rowHtml(r)).join(""):'<tr><td colspan="6" class="empty">Queue is empty. Nice.</td></tr>';bindRows("#tQueue")}catch(e){$("#tQueue").innerHTML=`<tr><td colspan="6" class="empty">${esc(e.message)}</td></tr>`}}
+async function loadAll(){try{const st=$("#fStatus").value;const rows=await api("/api/submissions"+(st?"?status="+st:""));$("#tAll").innerHTML=rows.length?rows.map(r=>rowHtml(r,1)).join(""):'<tr><td colspan="7" class="empty">No submissions yet.</td></tr>';bindRows("#tAll")}catch(e){$("#tAll").innerHTML=`<tr><td colspan="7" class="empty">${esc(e.message)}</td></tr>`}}
+$("#fStatus").onchange=loadAll;
+function bindRows(sel){$$(sel+" tr.row").forEach(tr=>tr.onclick=()=>openReview(+tr.dataset.id))}
+
+/* ---------- review ---------- */
+async function openReview(id){
+  show("review");$("#reviewBody").innerHTML='<div class="empty">Loading…</div>';
+  let s;try{s=await api("/api/submissions/"+id)}catch(e){$("#reviewBody").innerHTML=`<div class="empty">${esc(e.message)}</div>`;return}
+  current=s;const rep=s.ai_report,decided=s.status!=="draft";
+  const final=decided?(s.final_scores||{}):Object.fromEntries(rep.criteria.map(c=>[c.criterion,c.score]));
+  current.final=final;
+  $("#reviewBody").innerHTML=`<div class="report">
+    <div>${s.thumb?`<img src="${s.thumb}" alt="Student work">`:'<div class="drop" style="min-height:200px">No preview</div>'}
+      <div class="p" style="margin-top:12px"><div class="sub">Student</div><b>${esc(s.student)}</b><div class="sub" style="margin-top:8px">Batch · assignment</div><div>${esc(s.batch||"–")} · ${esc(s.title||"–")}</div>
+      <div class="sub" style="margin-top:8px">Model</div><div class="mono" style="font-size:12px">${esc(s.model)} · ${rep.runs} runs · ${(s.latency_ms/1000).toFixed(1)}s</div>
+      <div class="sub" style="margin-top:8px">Status</div><span id="stBadge">${statusBadge(s.status)}</span></div></div>
+    <div>
+      <div class="p">
+        <div class="ph"><div><div class="sub">${esc(rep.subject_name)} · AI draft</div><div class="grade"><b id="gradeNow">${esc(decided?s.final_grade:rep.grade)}</b><span class="sub" id="gradeFrom">${decided&&s.final_grade!==rep.grade?"AI said "+esc(rep.grade):rep.percent+"%"}</span></div></div>
+        ${rep.needs_faculty.length?`<span class="badge b-warn"><i></i>${rep.needs_faculty.length} flagged for you</span>`:'<span class="badge b-ok"><i></i>High confidence</span>'}</div>
+        <p style="margin:0 0 14px;color:var(--mute)">“${esc(rep.first_impression)}”</p>
+        ${rep.criteria.map((c,i)=>`<div class="crit"><div class="hd"><div><b>${esc(c.criterion)}</b> ${c.route==="faculty review"?'<span class="badge b-warn">check</span>':""}</div>
+          <div class="sc" data-c="${esc(c.criterion)}">${[1,2,3,4,5].map(n=>`<button ${decided?"disabled":""} class="${n===c.score?"ai ":""}${n===final[c.criterion]?"sel"+(n!==c.score?" chg":""):""}" data-n="${n}" aria-label="Score ${n}">${n}</button>`).join("")}</div></div>
+          <div class="ev">${esc(c.evidence)}</div><div class="meta">runs ${esc(JSON.stringify(c.runs))} · spread ${c.spread} · confidence ${c.confidence}</div></div>`).join("")}
+        <div class="grid two" style="margin-top:6px"><div><h3 style="font-size:13px">Next steps for the student</h3><ul class="tips">${rep.improvements.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div><div><h3 style="font-size:13px">Encouragement</h3><p class="sub" style="margin:6px 0 0">${esc(rep.encouragement)}</p></div></div>
+      </div>
+      <div class="p" style="margin-top:14px">${decided?`<div class="sub">Decided by ${esc(s.reviewer||"faculty")} ${ago(s.decided_at)} · ${s.overrides} override${s.overrides===1?"":"s"}</div>${s.comment?`<p>${esc(s.comment)}</p>`:""}`:
+        `<h2 style="margin-bottom:10px">Faculty decision</h2><div class="form"><div><label for="rName">Your name</label><input id="rName" placeholder="e.g. Kavya R."></div><div class="full"><label for="rComment">Comment to student (optional)</label><textarea id="rComment"></textarea></div>
+        <div style="display:flex;gap:8px" class="full"><button class="okb" id="approve">Approve & release</button><button class="badb" id="ret">Return for revision</button></div></div>`}
+        <div class="changes" id="changes"></div></div>
+    </div></div>`;
+  if(!decided){
+    $$(".sc").forEach(sc=>sc.querySelectorAll("button").forEach(b=>b.onclick=()=>{const c=sc.dataset.c,n=+b.dataset.n;current.final[c]=n;const ai=rep.criteria.find(x=>x.criterion===c).score;
+      sc.querySelectorAll("button").forEach(x=>x.className=(+x.dataset.n===ai?"ai ":"")+(+x.dataset.n===n?"sel"+(n!==ai?" chg":""):""));previewGrade()}));
+    $("#approve").onclick=()=>decide("approve");$("#ret").onclick=()=>decide("return");
+  }
+}
+function previewGrade(){const r=RUB[current.subject];const pct=r.criteria.reduce((a,c)=>a+current.final[c.name]*c.weight,0)/5;
+  const g=r.scale==="rubric"?(pct/20).toFixed(1)+" / 5":r.scale==="percent"?Math.round(pct)+"%":r.scale==="pmd"?(pct>=80?"Distinction":pct>=65?"Merit":pct>=50?"Pass":"Refer"):(pct>=85?"A":pct>=70?"B":pct>=55?"C":pct>=40?"D":"E");
+  $("#gradeNow").textContent=g;$("#gradeFrom").textContent=g!==current.ai_report.grade?"AI said "+current.ai_report.grade:pct.toFixed(0)+"%";}
+async function decide(action){
+  $("#approve").disabled=$("#ret").disabled=true;
+  try{const r=await api(`/api/submissions/${current.id}/decision`,{method:"POST",body:JSON.stringify({action,final_scores:current.final,reviewer:$("#rName").value||null,comment:$("#rComment").value||null})});
+    const ch=$("#changes");ch.classList.add("on");
+    ch.innerHTML=`<b>${r.status==="released"?"Released to student":"Returned for revision"}</b><ul class="tips">
+      <li>Status: Awaiting faculty → ${r.status==="released"?"Released":"Returned"}</li>
+      <li>Grade: AI ${esc(r.ai_grade)} → final <b>${esc(r.final_grade)}</b> (${r.ai_percent}% → ${r.final_percent}%)</li>
+      <li>${r.changed.length?"You changed "+r.changed.map(c=>`${esc(c.criterion)} ${c.ai}→${c.final}`).join(", "):"You kept every AI score"}</li>
+      <li>Saved to the database; the dashboard agreement numbers update now.</li></ul>`;
+    $$(".sc button").forEach(b=>b.disabled=true);current.status=r.status;$("#stBadge").innerHTML=statusBadge(r.status);health();
+  }catch(e){$("#approve").disabled=$("#ret").disabled=false;alert("Could not save: "+e.message)}
+}
+
+/* ---------- boot ---------- */
+(async()=>{
+  health();
+  try{RUB=await api("/api/rubrics");fillSubjects()}catch(e){$("#newErr").textContent="API not reachable: "+e.message}
+  loadStats();
+  setInterval(()=>{if(document.hidden)return;if(view==="overview")loadStats();else if(view==="queue")loadQueue();else api("/api/stats").then(s=>$("#ctQueue").textContent=s.totals.awaiting).catch(()=>{})},10000);
+})();
+</script>
+</body>
+</html>
