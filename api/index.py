@@ -12,12 +12,15 @@ Endpoints
 """
 
 import base64
+import hmac
+import json
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -27,11 +30,33 @@ import _db as db
 app = FastAPI(title="Critiq API")
 
 MAX_IMAGE_BYTES = 3_000_000  # Vercel request bodies are capped at 4.5 MB; the page resizes images first
+MAX_THUMB_CHARS = 250_000
+PER_IP_HOUR = int(os.environ.get("CRITIQ_PER_IP_HOUR", "5"))      # public demo: protect the Gemini quota
+DAILY_CAP = int(os.environ.get("CRITIQ_DAILY_CAP", "40"))
+DEFAULT_RUNS = int(os.environ.get("CRITIQ_RUNS", "3"))
+MAGIC = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png"}
+
+
+def log(**kw):
+    print(json.dumps(kw), flush=True)  # one JSON line per event in Vercel's runtime logs
+
+
+def client_ip(request: Request) -> str:
+    return (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
 
 
 @app.exception_handler(RuntimeError)
 async def runtime_error(_, exc: RuntimeError):
     return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    return resp
 
 
 @app.get("/api/health")
@@ -40,6 +65,8 @@ def health():
         "gemini_key": bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")),
         "database": bool(db.db_url()),
         "model": critiq.DEFAULT_MODEL,
+        "limits": {"per_ip_hour": PER_IP_HOUR, "daily": DAILY_CAP, "runs": DEFAULT_RUNS},
+        "faculty_key_required": bool(os.environ.get("CRITIQ_FACULTY_KEY")),
     }
 
 
@@ -51,12 +78,12 @@ def rubrics():
 class EvaluateIn(BaseModel):
     image: str = Field(description="data URL or base64 of a JPEG/PNG/WebP")
     thumb: str | None = Field(default=None, description="small data URL saved for the gallery")
-    subject: str
-    student: str
-    batch: str | None = None
-    title: str | None = None
-    brief: str | None = None
-    runs: int = Field(default=3, ge=1, le=5)
+    subject: str = Field(max_length=40)
+    student: str = Field(max_length=80)
+    batch: str | None = Field(default=None, max_length=80)
+    title: str | None = Field(default=None, max_length=120)
+    brief: str | None = Field(default=None, max_length=1500)
+    runs: int | None = Field(default=None, ge=1, le=5)
 
 
 def _decode(data: str):
@@ -64,21 +91,41 @@ def _decode(data: str):
     if data.startswith("data:"):
         head, data = data.split(",", 1)
         mime = head[5:].split(";")[0] or mime
-    raw = base64.b64decode(data)
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except ValueError:
+        raise HTTPException(400, "That image couldn't be read.") from None
     if len(raw) > MAX_IMAGE_BYTES:
         raise HTTPException(413, "Image too large after resizing (max 3 MB).")
-    return raw, mime
+    real = next((m for sig, m in MAGIC.items() if raw.startswith(sig)), None)
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        real = "image/webp"
+    if not real:
+        raise HTTPException(415, "Upload a JPEG, PNG or WebP image.")
+    return raw, real  # trust the bytes, not the label
 
 
 @app.post("/api/evaluate")
-def evaluate(body: EvaluateIn):
+def evaluate(body: EvaluateIn, request: Request):
     if body.subject not in critiq.RUBRICS:
         raise HTTPException(400, f"Unknown subject '{body.subject}'.")
     if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
         raise HTTPException(503, "GEMINI_API_KEY is not set in Vercel → Settings → Environment Variables.")
+    if body.thumb and (len(body.thumb) > MAX_THUMB_CHARS or not body.thumb.startswith("data:image/")):
+        raise HTTPException(400, "Thumbnail must be a small data:image URL.")
     raw, mime = _decode(body.image)
+    ip = client_ip(request)
+    u = db.usage(ip)
+    if u["day"] >= DAILY_CAP:
+        raise HTTPException(429, "The demo has hit today's grading limit. Try again tomorrow.")
+    if u["ip_hour"] >= PER_IP_HOUR:
+        raise HTTPException(429, f"You've graded {PER_IP_HOUR} pieces this hour. Try again in a little while.")
+    db.record_usage(ip)
     brief = body.brief or critiq.RUBRICS[body.subject]["brief"]
-    report = critiq.evaluate(raw, mime, body.subject, brief, runs=body.runs)
+    started = time.time()
+    report = critiq.evaluate(raw, mime, body.subject, brief, runs=body.runs or DEFAULT_RUNS)
+    log(event="evaluate", subject=body.subject, runs=report["runs"], percent=report["percent"],
+        flagged=len(report["needs_faculty"]), ms=int((time.time() - started) * 1000))
     sid = db.insert_submission({
         "student": body.student.strip() or "Unnamed student", "batch": body.batch, "title": body.title,
         "subject": body.subject, "brief": brief, "thumb": body.thumb, "report": report,
@@ -102,12 +149,15 @@ def submission(sid: int):
 class DecisionIn(BaseModel):
     action: str = Field(pattern="^(approve|return)$")
     final_scores: dict[str, int]
-    reviewer: str | None = None
-    comment: str | None = None
+    reviewer: str | None = Field(default=None, max_length=80)
+    comment: str | None = Field(default=None, max_length=2000)
 
 
 @app.post("/api/submissions/{sid}/decision")
-def decision(sid: int, body: DecisionIn):
+def decision(sid: int, body: DecisionIn, x_faculty_key: str | None = Header(default=None)):
+    key = os.environ.get("CRITIQ_FACULTY_KEY")  # optional: lock approvals for a real class; the public demo leaves it open
+    if key and not hmac.compare_digest(x_faculty_key or "", key):
+        raise HTTPException(401, "Faculty key required to approve or return work.")
     row = db.get_submission(sid)
     if not row:
         raise HTTPException(404, "Submission not found.")

@@ -38,3 +38,10 @@ uvicorn api.index:app --reload   # API on :8000 (serve index.html separately)
 ```
 
 Sample images in `samples/` are free-licence Unsplash photos.
+
+## Production safeguards
+- **Rate limits** protect the Gemini quota on the public demo: `CRITIQ_PER_IP_HOUR` (default 5) gradings per visitor per hour, `CRITIQ_DAILY_CAP` (default 40) per day overall. `CRITIQ_RUNS` sets self-consistency runs (default 3).
+- **Upload checks**: JPEG/PNG/WebP verified by file signature (not the label), 3 MB cap, small data-URL thumbnails only, length limits on every text field.
+- **Optional faculty key**: set `CRITIQ_FACULTY_KEY` to require an `x-faculty-key` header for approve/return (for a real class); unset keeps the demo open.
+- **Logs**: one JSON line per grading (subject, runs, percent, flagged criteria, latency) in Vercel's runtime logs.
+- **Tests + CI**: pytest against Postgres with a scripted Gemini fake (median, routing, grade scales, decisions, limits, uploads); GitHub Actions on every push.

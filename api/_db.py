@@ -33,6 +33,11 @@ CREATE TABLE IF NOT EXISTS submissions (
     comment       TEXT,
     decided_at    TIMESTAMPTZ
 );
+CREATE TABLE IF NOT EXISTS usage_events (      -- one row per AI grading, for rate limits
+    ip  TEXT NOT NULL,
+    at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS usage_events_at ON usage_events(at);
 """
 
 _ready = False
@@ -140,3 +145,17 @@ def stats():
     }
     return {"totals": totals, "by_subject": by_subject, "agreement": agreement,
             "trend": trend[-30:], "daily": daily, "feed": feed}
+
+
+def usage(ip: str) -> dict:
+    """Gradings in the last hour from this IP, and in the last 24 h from everyone."""
+    with connect() as c:
+        return c.execute("""SELECT count(*) FILTER (WHERE ip=%s AND at > now() - interval '1 hour') AS ip_hour,
+                                   count(*) FILTER (WHERE at > now() - interval '24 hours') AS day
+                            FROM usage_events WHERE at > now() - interval '24 hours'""", (ip,)).fetchone()
+
+
+def record_usage(ip: str):
+    with connect() as c:
+        c.execute("INSERT INTO usage_events(ip) VALUES (%s)", (ip,))
+        c.execute("DELETE FROM usage_events WHERE at < now() - interval '3 days'")

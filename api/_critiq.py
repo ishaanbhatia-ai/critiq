@@ -115,7 +115,7 @@ RULES
 
 def weighted_percent(subject: str, scores: list[float]) -> float:
     crit = RUBRICS[subject]["criteria"]
-    return sum(s * w for s, (_, w, _) in zip(scores, crit)) / 5
+    return sum(s * w for s, (_, w, _) in zip(scores, crit, strict=True)) / 5
 
 
 def to_grade(subject: str, pct: float) -> str:
